@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Match Place</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#E8775A" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
@@ -700,16 +702,6 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 
 <script>
 {
-/* =====================================================================
-   CONFIGURAÇÃO para hospedar fora do Claude (amigos entram sem login)
-   1. firebase  configuração do projeto Firebase (Cloud Firestore). Com
-      ela, o chat ao vivo funciona em qualquer hospedagem e ninguém
-      precisa de conta.
-   2. googlePlacesKey  chave da Places API (New) do Google, restrita ao
-      domínio do site. Com ela, notas, preços e endereços vêm do Google.
-   3. linkBase  endereço do site publicado, usado no link de convite.
-      Vazio usa o endereço atual da página.
-   ===================================================================== */
 const CONFIG = {
   firebase: {            // projeto Firebase com Cloud Firestore
     apiKey: "AIzaSyC5VZ11J-9m7MM-n8aTF8_8Z8OcAQgDw64",
@@ -722,8 +714,7 @@ const CONFIG = {
   googlePlacesKey: "",   // ex.: "AIza..."
   linkBase: ""           // ex.: "https://matchplace.netlify.app/"
 };
-/* Endereço deste protótipo no Claude, usado quando o chat roda pelo Claude. */
-const CLAUDE_LINK = "https://claude.ai/artifact/Bq1akScpgjYpQvBCKRRPA3";
+const APP_LINK = " ";
 
 /* ===== Dados ===== */
 const BAIRROS = {
@@ -909,8 +900,6 @@ function derive(peers){
   }
   return {all,parts,cap,me,full,stage,admin};
 }
-
-/* ===== Google Places (só fora do Claude, com chave configurada) ===== */
 const PRICE = {PRICE_LEVEL_FREE:0,PRICE_LEVEL_INEXPENSIVE:40,PRICE_LEVEL_MODERATE:80,PRICE_LEVEL_EXPENSIVE:150,PRICE_LEVEL_VERY_EXPENSIVE:250};
 async function placesSearch(tipo,minNota){
   const res=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",
@@ -989,9 +978,7 @@ function rank(people,lugares,J){
     return {l:r.l,per:r.per,flags};
   });
 }
-
-/* ===== Conexões: sala do Claude, Firebase ou demonstração ===== */
-function claudeAdapter(nr){
+function localAdapter(nr){
   return {kind:"claude",shared:false,
     presence:p=>nr.presence(p),peers:()=>nr.peers(),onPeers:h=>nr.onPeers(h),connected:()=>nr.connected(),leave:()=>nr.leave(),
     async create(){},
@@ -1107,8 +1094,8 @@ function demoAdapter(cap){
 /* ===== Interface ===== */
 const $ = id => document.getElementById(id);
 const SCREENS=["home","create","join","room"];
-let mode="none";      // "firebase", "claude" ou "none"
-let ns=null,fdb=null; // conexões disponíveis
+let mode="none";
+let ns=null,fdb=null;
 let room=null,session=null,unsub=null,D=null,frozen=null,composerKey="",bairroToastDone=false,cleared=false,computing=false,capN=3,wantDemo=false,ended=false;
 
 function show(name){SCREENS.forEach(s=>{$("s-"+s).hidden=s!==name});window.scrollTo(0,0)}
@@ -1147,7 +1134,7 @@ function copy(text,btn,target){
 }
 function colorOf(parts,p){const i=parts.indexOf(p);return CORES[(i<0?0:i)%CORES.length]}
 function shareLink(code){
-  const base=mode==="firebase"?(CONFIG.linkBase||location.href.split("#")[0]):(CLAUDE_LINK||location.href.split("#")[0]);
+  const base=mode==="firebase"?(CONFIG.linkBase||location.href.split("#")[0]):(APP_LINK||location.href.split("#")[0]);
   return base.split("#")[0]+"#sala-"+code.toLowerCase();
 }
 
@@ -1195,12 +1182,12 @@ function dropSession(){try{sessionStorage.removeItem("mp-session")}catch(e){}}
 /* ----- abrir e sair ----- */
 async function openRoom(){
   const errBox=session.role==="a"?$("c-err"):$("j-err");
-  if(mode==="none"&&CONFIG.firebase&&!(window.claude&&window.claude.use)){try{fdb=await loadFirebase();mode="firebase"}catch(e){}}
+  if(mode==="none"&&CONFIG.firebase&&!(window.localEnv&&window.localEnv.use)){try{fdb=await loadFirebase();mode="firebase"}catch(e){}}
   if(mode==="none"){const m="Não consegui conectar ao servidor da sala. Confira a internet e tente de novo.";errBox.textContent=m;return {error:m}}
   const key=roomKey(session.code,session.pwd);
   try{
     if(mode==="firebase")room=firestoreAdapter(fdb,key,session.id);
-    else room=claudeAdapter(await ns.join(key));
+    else room=localAdapter(await ns.join(key));
   }catch(e){room=null;return {error:"Não consegui abrir a sala agora. Tente de novo em instantes."}}
   try{
     if(session.role==="a"&&session.back&&room.rejoin){
@@ -1535,6 +1522,11 @@ async function boot(){
 }
 boot();
 }
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
 </script>
 </body>
 </html>
